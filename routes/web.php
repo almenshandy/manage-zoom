@@ -40,12 +40,14 @@ Route::middleware('auth')->group(function () {
     Route::post('bookings/whatsapp-bulk', [BulkWhatsAppController::class, 'store'])->name('bookings.whatsapp-bulk.store');
     Route::get('bookings/whatsapp-bulk/{batch}', [BulkWhatsAppController::class, 'show'])->name('bookings.whatsapp-bulk.show');
     Route::delete('bookings/whatsapp-bulk/{batch}', [BulkWhatsAppController::class, 'destroy'])->name('bookings.whatsapp-bulk.destroy');
-    Route::resource('bookings', ZoomBookingController::class);
-    Route::post('bookings/{booking}/approve', [ZoomBookingController::class, 'approve'])->name('bookings.approve');
-    Route::post('bookings/{booking}/reject', [ZoomBookingController::class, 'reject'])->name('bookings.reject');
-    Route::post('bookings/{booking}/generate-meeting', [ZoomBookingController::class, 'generateMeeting'])->name('bookings.generate-meeting');
-    Route::post('bookings/{booking}/send-whatsapp', [ZoomBookingController::class, 'sendWhatsApp'])->name('bookings.send-whatsapp');
-    Route::get('bookings/{booking}/print', [BookingReportController::class, 'printBooking'])->name('bookings.print');
+    Route::resource('bookings', ZoomBookingController::class)->middlewareFor('show', 'can:access-booking,booking');
+    Route::middleware(EnsureAdmin::class)->group(function () {
+        Route::post('bookings/{booking}/approve', [ZoomBookingController::class, 'approve'])->name('bookings.approve');
+        Route::post('bookings/{booking}/reject', [ZoomBookingController::class, 'reject'])->name('bookings.reject');
+        Route::post('bookings/{booking}/generate-meeting', [ZoomBookingController::class, 'generateMeeting'])->name('bookings.generate-meeting');
+    });
+    Route::post('bookings/{booking}/send-whatsapp', [ZoomBookingController::class, 'sendWhatsApp'])->can('access-booking', 'booking')->name('bookings.send-whatsapp');
+    Route::get('bookings/{booking}/print', [BookingReportController::class, 'printBooking'])->can('access-booking', 'booking')->name('bookings.print');
     Route::get('bookings-report/print-all', [BookingReportController::class, 'printAll'])->name('bookings.print-all');
 
     // Calendar

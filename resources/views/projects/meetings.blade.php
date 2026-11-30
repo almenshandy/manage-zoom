@@ -1,3 +1,16 @@
+@php
+    $formatScheduleDate = static function (\App\Models\ZoomBooking $booking): string {
+        $startDate = $booking->start_date?->format('d/m/Y');
+        $endDate = $booking->end_date?->format('d/m/Y');
+
+        if ($startDate && $endDate && $startDate !== $endDate) {
+            return $startDate.' - '.$endDate;
+        }
+
+        return $startDate ?? '-';
+    };
+@endphp
+
 <div class="px-5 py-3 border-b border-gray-200 text-xs text-gray-500">
     {{ $bookings->total() }} meeting / booking terkait proyek {{ $project->name }} (semua status).
 </div>
@@ -6,7 +19,7 @@
         <x-mobile-record :title="$booking->topic" :href="route('bookings.show', $booking)" :badge="$booking->status_label" :badge-class="$booking->status_badge">
             <div class="mobile-schedule-row">
                 <span class="mobile-schedule-icon"><i class="fa-regular fa-calendar" aria-hidden="true"></i></span>
-                <div><p class="mobile-schedule-date">{{ $booking->date_range_formatted }}</p><p class="mobile-record-caption">{{ substr($booking->start_time ?? '', 0, 5) ?: '-' }} - {{ substr($booking->end_time ?? '', 0, 5) ?: '-' }} WIB</p></div>
+                <div><p class="mobile-schedule-date">{{ $formatScheduleDate($booking) }}</p><p class="mobile-record-caption">{{ substr($booking->start_time ?? '', 0, 5) ?: '-' }} - {{ substr($booking->end_time ?? '', 0, 5) ?: '-' }} WIB</p></div>
             </div>
             <dl class="mobile-record-facts">
                 <div><dt>Pemohon</dt><dd>{{ $booking->user?->name ?? '-' }}</dd></div>
@@ -35,7 +48,7 @@
                 <tr class="hover:bg-gray-50/75">
                     <td data-label="Kegiatan / Topik" class="px-4 py-3 font-semibold text-gray-900">{{ $booking->topic }}</td>
                     <td data-label="Jadwal & Waktu" class="px-4 py-3 whitespace-nowrap">
-                        <div class="font-medium text-gray-900">{{ $booking->date_range_formatted }}</div>
+                        <div class="font-medium text-gray-900">{{ $formatScheduleDate($booking) }}</div>
                         <div class="text-[11px] text-gray-500">{{ substr($booking->start_time ?? '', 0, 5) ?: '-' }} - {{ substr($booking->end_time ?? '', 0, 5) ?: '-' }} WIB</div>
                     </td>
                     <td data-label="Pemohon" class="px-4 py-3">{{ $booking->user?->name ?? '-' }}</td>

@@ -15,21 +15,23 @@ class CalendarController extends Controller
     public function events(Request $request)
     {
         $start = $request->query('start');
-        $end   = $request->query('end');
+        $end = $request->query('end');
 
         $query = ZoomBooking::with('account')
             ->whereNotIn('status', [ZoomBooking::STATUS_REJECTED, ZoomBooking::STATUS_CANCELLED]);
 
         if ($start && $end) {
             $query->whereDate('start_date', '<=', $end)
-                  ->whereDate('end_date', '>=', $start);
+                ->whereDate('end_date', '>=', $start);
         }
 
         $bookings = $query->get();
 
-        $events = $bookings->map(function ($item) {
-            $startDateTime = $item->start_date->format('Y-m-d') . 'T' . ($item->start_time ?? '08:00:00');
-            $endDateTime = $item->end_date->format('Y-m-d') . 'T' . ($item->end_time ?? '17:00:00');
+        $user = $request->user();
+        $events = $bookings->map(function (ZoomBooking $item) use ($user): array {
+            $canAccessBooking = $user->can('access-booking', $item);
+            $startDateTime = $item->start_date->format('Y-m-d').'T'.($item->start_time ?? '08:00:00');
+            $endDateTime = $item->end_date->format('Y-m-d').'T'.($item->end_time ?? '17:00:00');
             $accountName = $item->account ? $item->account->name : 'Belum Ditentukan';
 
             $color = match ($item->status) {
@@ -39,16 +41,16 @@ class CalendarController extends Controller
             };
 
             return [
-                'id'          => $item->id,
-                'title'       => "[{$accountName}] {$item->topic}",
-                'start'       => $startDateTime,
-                'end'         => $endDateTime,
-                'url'         => route('bookings.show', $item),
+                'id' => $item->id,
+                'title' => "[{$accountName}] ".($canAccessBooking ? $item->topic : 'Jadwal terisi'),
+                'start' => $startDateTime,
+                'end' => $endDateTime,
+                'url' => $canAccessBooking ? route('bookings.show', $item) : null,
                 'backgroundColor' => $color,
-                'borderColor'     => $color,
-                'extendedProps'   => [
+                'borderColor' => $color,
+                'extendedProps' => [
                     'account' => $accountName,
-                    'status'  => $item->status_label,
+                    'status' => $item->status_label,
                 ],
             ];
         });

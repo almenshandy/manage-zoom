@@ -188,7 +188,11 @@
                 const startTime = event.startStr.slice(11, 16);
                 const endTime = event.endStr.slice(11, 16);
 
-                link.href = event.extendedProps.detailUrl;
+                if (event.extendedProps.detailUrl) {
+                    link.href = event.extendedProps.detailUrl;
+                } else {
+                    link.removeAttribute('href');
+                }
                 row.querySelector('[data-title]').textContent = event.title.startsWith(accountPrefix)
                     ? event.title.slice(accountPrefix.length)
                     : event.title;

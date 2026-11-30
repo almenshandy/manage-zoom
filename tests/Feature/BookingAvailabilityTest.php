@@ -61,6 +61,55 @@ class BookingAvailabilityTest extends TestCase
         $response->assertRedirect(route('login'));
     }
 
+    #[TestWith(['show', 'GET'])]
+    #[TestWith(['print', 'GET'])]
+    #[TestWith(['send-whatsapp', 'POST'])]
+    public function test_another_user_cannot_access_a_booking(string $action, string $method): void
+    {
+        $booking = ZoomBooking::factory()->create();
+
+        $this->actingAs(User::factory()->create())
+            ->json($method, route('bookings.'.$action, $booking))
+            ->assertForbidden();
+    }
+
+    #[TestWith(['approve'])]
+    #[TestWith(['reject'])]
+    #[TestWith(['generate-meeting'])]
+    public function test_the_booking_owner_cannot_perform_admin_actions(string $action): void
+    {
+        $booking = ZoomBooking::factory()->create();
+        $url = route('bookings.'.$action, $booking);
+
+        $this->actingAs($booking->user)->postJson($url)->assertForbidden();
+        $this->actingAs(User::factory()->create(['role' => 1]))->postJson($url)->assertUnprocessable();
+    }
+
+    public function test_the_owner_and_admin_can_view_booking_details(): void
+    {
+        $booking = ZoomBooking::factory()->create();
+        $url = route('bookings.show', $booking);
+
+        $this->actingAs($booking->user)->get($url)->assertOk();
+        $this->actingAs(User::factory()->create(['role' => 1]))->get($url)->assertOk();
+    }
+
+    public function test_shared_calendar_only_shows_details_for_accessible_bookings(): void
+    {
+        $booking = ZoomBooking::factory()->create(['status' => ZoomBooking::STATUS_APPROVED]);
+        $url = route('calendar.events');
+
+        $this->actingAs(User::factory()->create())->getJson($url)
+            ->assertOk()
+            ->assertJsonPath('0.url', null)
+            ->assertJsonPath('0.title', '[Belum Ditentukan] Jadwal terisi')
+            ->assertJsonPath('0.start', $booking->start_date->format('Y-m-d').'T'.$booking->start_time);
+
+        $this->actingAs($booking->user)->getJson($url)
+            ->assertOk()
+            ->assertJsonPath('0.url', route('bookings.show', $booking));
+    }
+
     private function createBooking(User $user, ZoomAccount $account, string $startDate, string $endDate): ZoomBooking
     {
         return ZoomBooking::create([
