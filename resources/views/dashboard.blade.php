@@ -86,31 +86,23 @@
                 Belum ada data meeting yang diajukan untuk divisualisasikan.
             </div>
         @else
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
                 <!-- Bar Chart Canvas -->
                 <div class="lg:col-span-2 h-64 sm:h-72">
                     <canvas id="departmentChart"></canvas>
                 </div>
 
-                <!-- Legend & Ranking List -->
-                <div class="border-t lg:border-t-0 lg:border-l border-gray-100 pt-4 lg:pt-0 lg:pl-6 space-y-2.5">
+                <!-- Ranking List -->
+                <div class="border-t lg:border-t-0 lg:border-l border-gray-100 pt-4 lg:pt-0 lg:pl-6">
                     <p class="text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-2">Peringkat Penggunaan</p>
-                    <div class="space-y-2 max-h-60 overflow-y-auto pr-1">
+                    <ul class="divide-y divide-gray-100 max-h-60 overflow-y-auto pr-1">
                         @foreach($departmentMeetings as $dept => $total)
-                            @php
-                                $percent = $stats['total_bookings'] > 0 ? round(($total / $stats['total_bookings']) * 100, 1) : 0;
-                            @endphp
-                            <div class="p-2 rounded-sm bg-gray-50/70 border border-gray-100 hover:bg-gray-100/70 transition">
-                                <div class="flex items-center justify-between text-xs mb-1">
-                                    <span class="font-semibold text-gray-800 truncate mr-2" title="{{ $dept }}">{{ $dept }}</span>
-                                    <span class="font-mono text-gray-900 font-bold shrink-0">{{ $total }} <span class="text-[10px] text-gray-500 font-normal">({{ $percent }}%)</span></span>
-                                </div>
-                                <div class="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
-                                    <div class="bg-brand-700 h-1.5 rounded-full" style="width: {{ $percent }}%"></div>
-                                </div>
-                            </div>
+                            <li class="flex items-center justify-between gap-2 py-1.5 text-xs">
+                                <span class="font-semibold text-gray-800 truncate" title="{{ $dept }}">{{ $dept }}</span>
+                                <span class="font-mono text-gray-900 font-bold shrink-0">{{ $total }}</span>
+                            </li>
                         @endforeach
-                    </div>
+                    </ul>
                 </div>
             </div>
         @endif
