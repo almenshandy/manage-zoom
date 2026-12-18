@@ -10,26 +10,34 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 </head>
 <body class="login-page antialiased">
-    <main class="mx-auto max-w-7xl px-4 py-8 sm:px-8">
-        <header class="mb-8 flex flex-wrap items-center justify-between gap-4">
+    <main class="public-schedule mx-auto max-w-7xl px-4 py-5 sm:px-8 sm:py-8">
+        <header class="public-schedule-header">
             <div class="login-brand">
                 <img src="{{ asset('icon.svg') }}" alt="" width="34" height="34">
                 <span>ManageZoom</span>
             </div>
-            <div class="flex items-center gap-3">
+            <div class="flex shrink-0 items-center gap-2">
                 <x-theme-controls />
-                <a class="login-schedule-link" href="{{ route('login') }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Kembali ke login</a>
             </div>
+            <a class="public-schedule-back" href="{{ route('login') }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Kembali ke login</a>
         </header>
         <h1 class="text-2xl font-semibold text-gray-900 sm:text-3xl">Jadwal Zoom</h1>
-        <p class="mt-2 text-sm text-gray-500">{{ $dates->first()->locale('id')->translatedFormat('d F Y') }} – {{ $dates->last()->locale('id')->translatedFormat('d F Y') }} (7 hari termasuk hari ini)</p>
-        <div class="mt-6 overflow-x-auto rounded-lg border border-gray-200 bg-(--app-surface)">
-            <table class="w-full min-w-[900px] border-collapse text-left text-sm">
+        <p class="mt-2 text-sm leading-relaxed text-gray-500">{{ $dates->first()->locale('id')->translatedFormat('d F Y') }} – {{ $dates->last()->locale('id')->translatedFormat('d F Y') }}</p>
+        <div class="public-schedule-date-picker">
+            <label for="publicScheduleDate" class="text-sm font-medium text-gray-700">Pilih tanggal</label>
+            <select id="publicScheduleDate" aria-controls="publicScheduleTable">
+                @foreach ($dates as $date)
+                    <option value="{{ $date->toDateString() }}">{{ $date->locale('id')->translatedFormat('l, d F') }}{{ $loop->first ? ' (Hari ini)' : '' }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="public-schedule-scroll mt-4 overflow-x-auto rounded-lg border border-gray-200 bg-(--app-surface)">
+            <table id="publicScheduleTable" class="public-schedule-table w-full text-left text-sm">
                 <thead class="bg-gray-100 text-gray-700">
                     <tr>
                         <th scope="col" class="p-4">Akun Zoom</th>
                         @foreach ($dates as $date)
-                            <th scope="col" class="min-w-28 p-3 {{ $loop->first ? 'text-brand-600' : '' }}">
+                            <th scope="col" data-schedule-date="{{ $date->toDateString() }}" class="p-3 {{ $loop->first ? 'is-selected text-brand-600' : '' }}">
                                 {{ $date->locale('id')->translatedFormat('l') }}<br>
                                 <span class="font-normal">{{ $date->locale('id')->translatedFormat('d M') }}</span>
                             </th>
@@ -41,13 +49,13 @@
                         <tr class="border-t border-gray-200 align-top">
                             <th scope="row" class="p-4 font-semibold text-gray-900">{{ $account->name }}</th>
                             @foreach ($dates as $date)
-                                <td class="border-l border-gray-200 p-3">
+                                <td data-schedule-date="{{ $date->toDateString() }}" class="border-l border-gray-200 p-3 {{ $loop->first ? 'is-selected' : '' }}">
                                     @if ($date->gt($account->expired_date))
                                         <span class="text-xs text-gray-500">Masa aktif habis</span>
                                     @else
                                         @forelse ($account->bookings->filter(fn ($booking) => $date->betweenIncluded($booking->start_date, $booking->end_date)) as $booking)
                                             <button type="button" aria-haspopup="dialog" aria-controls="publicBookingDialog"
-                                                class="mb-1 w-full cursor-pointer rounded bg-brand-100 px-2 py-1.5 text-left text-xs text-brand-900 hover:bg-brand-200 focus-visible:outline-2 focus-visible:outline-brand-600"
+                                                class="public-schedule-slot w-full cursor-pointer rounded bg-brand-100 px-2 py-2 text-left text-xs text-brand-900 hover:bg-brand-200 focus-visible:outline-2 focus-visible:outline-brand-600"
                                                 data-booking-summary
                                                 data-topic="{{ $booking->topic }}"
                                                 data-project="{{ $booking->project_display_name ?? '-' }}"
@@ -106,6 +114,14 @@
 
     <script>
         const publicBookingDialog = document.getElementById('publicBookingDialog');
+        const publicScheduleDate = document.getElementById('publicScheduleDate');
+        const publicScheduleTable = document.getElementById('publicScheduleTable');
+
+        publicScheduleDate.addEventListener('change', () => {
+            publicScheduleTable.querySelectorAll('[data-schedule-date]').forEach(cell => {
+                cell.classList.toggle('is-selected', cell.dataset.scheduleDate === publicScheduleDate.value);
+            });
+        });
 
         document.querySelector('main').addEventListener('click', event => {
             const trigger = event.target.closest('button[data-booking-summary]');

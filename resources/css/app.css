@@ -151,6 +151,37 @@
 .login-schedule-link { display: inline-flex; align-items: center; justify-content: center; gap: 10px; align-self: flex-start; flex-shrink: 0; margin: 12px 0; padding: 12px 16px; border: 1px solid var(--color-brand-600); border-radius: var(--radius-sm); color: var(--color-brand-900); background: var(--app-surface); font-size: 14px; font-weight: 600; }
 .login-schedule-link:hover { background: var(--color-brand-100); }
 .login-schedule-mobile { display: none; }
+.public-schedule { min-width: 0; }
+.public-schedule-header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+.public-schedule-header .login-brand { margin-right: auto; }
+.public-schedule-back { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--color-gray-300); border-radius: var(--radius-sm); background: var(--app-surface); color: var(--color-brand-900); font-size: 13px; font-weight: 600; }
+.public-schedule-back:hover { background: var(--color-brand-100); }
+.public-schedule-date-picker { display: none; }
+.public-schedule-scroll { max-width: 100%; }
+.public-schedule-table { min-width: 1040px; border-collapse: separate; border-spacing: 0; }
+.public-schedule-table :is(th, td) { vertical-align: top; }
+.public-schedule-table tbody :is(th, td) { border-top: 1px solid var(--color-gray-200); }
+.public-schedule-table tbody tr { border: 0; }
+.public-schedule-table th:first-child { position: sticky; left: 0; z-index: 1; min-width: 180px; background: var(--app-surface); overflow-wrap: anywhere; }
+.public-schedule-table thead th:first-child { background: var(--color-gray-100); }
+.public-schedule-table [data-schedule-date] { min-width: 122px; }
+.public-schedule-slot + .public-schedule-slot { margin-top: 6px; }
+.public-schedule-slot { min-height: 44px; }
+@media (max-width: 767px) {
+    .public-schedule-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; margin-bottom: 24px; }
+    .public-schedule-header .login-brand { font-size: 16px; margin-right: 0; }
+    .public-schedule-header .login-brand img { width: 28px; height: 28px; }
+    .public-schedule-back { grid-column: 1 / -1; justify-self: start; }
+    .public-schedule-date-picker { display: grid; gap: 6px; margin-top: 20px; }
+    .public-schedule-date-picker select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; border: 1px solid var(--color-gray-300); border-radius: var(--radius-sm); background: var(--app-surface); color: var(--color-gray-900); font-size: 14px; }
+    .public-schedule-table { min-width: 0; table-layout: fixed; }
+    .public-schedule-table th:first-child { position: static; min-width: 0; width: 43%; }
+    .public-schedule-table [data-schedule-date] { min-width: 0; }
+    .public-schedule-table [data-schedule-date]:not(.is-selected) { display: none; }
+    .public-schedule-table :is(th, td) { padding: 12px 10px; }
+    .public-schedule-table th[scope='row'] { font-size: 13px; line-height: 1.5; }
+    .public-schedule-slot { font-size: 12px; }
+}
 .login-form-panel { display: flex; align-items: flex-start; justify-content: center; min-width: 0; min-height: 0; padding: clamp(20px, 5svh, 56px) 40px; overflow-y: auto; background: var(--app-surface); }
 .login-form { flex: 0 0 auto; width: 100%; max-width: 360px; margin-block: auto; }
 .login-mobile-brand { display: none; }
