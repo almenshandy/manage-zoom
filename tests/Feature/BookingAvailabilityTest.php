@@ -110,7 +110,7 @@ class BookingAvailabilityTest extends TestCase
             ->assertJsonPath('0.url', route('bookings.show', $booking));
     }
 
-    public function test_guests_can_view_seven_days_of_availability_without_booking_details(): void
+    public function test_guests_can_view_seven_days_of_availability_and_public_booking_details(): void
     {
         $this->travelTo(Carbon::parse('2026-11-10 09:00:00'));
         $account = ZoomAccount::create([
@@ -127,7 +127,11 @@ class BookingAvailabilityTest extends TestCase
         ]);
         ZoomBooking::factory()->create([
             'zoom_account_id' => $account->id,
-            'topic' => 'Topik Rahasia',
+            'topic' => 'Rapat Pelaksanaan',
+            'zoom_meeting_id' => '987654321123',
+            'join_url' => 'https://zoom.example.test/private-join',
+            'start_url' => 'https://zoom.example.test/private-start',
+            'passcode' => 'SecretPass456',
             'start_date' => '2026-11-09',
             'end_date' => '2026-11-11',
             'start_time' => '09:00:00',
@@ -146,7 +150,13 @@ class BookingAvailabilityTest extends TestCase
             ->assertSee('Masa aktif habis')
             ->assertDontSee('Akun Nonaktif')
             ->assertDontSee('private@example.test')
-            ->assertDontSee('Topik Rahasia')
+            ->assertSee('data-booking-summary', false)
+            ->assertSee('Rapat Pelaksanaan')
+            ->assertSee('publicBookingDialog')
+            ->assertDontSee('987654321123')
+            ->assertDontSee('private-join')
+            ->assertDontSee('private-start')
+            ->assertDontSee('SecretPass456')
             ->assertDontSee('12:00');
         $this->assertCount(7, $response->viewData('dates'));
         $this->assertSame('2026-11-16', $response->viewData('dates')->last()->toDateString());
