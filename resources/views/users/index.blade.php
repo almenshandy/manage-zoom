@@ -8,18 +8,18 @@
 <div class="space-y-4">
     <!-- Header -->
     <x-page-header title="Daftar Pengguna Sistem" description="Kelola akun pengguna, peran hak akses (Admin / Pegawai), dan unit departemen.">
-        <x-slot:actions>
-            <form method="POST" action="{{ route('users.destroy-inactive-employees') }}" onsubmit="return confirm('Hapus seluruh karyawan nonaktif tanpa riwayat booking dari database lokal? Administrator dan karyawan dengan riwayat booking akan dipertahankan. Penghapusan bersifat permanen.')">
+        <x-slot:actions class="w-full sm:w-auto sm:justify-end lg:flex-nowrap lg:shrink-0">
+            <form method="POST" action="{{ route('users.destroy-inactive-employees') }}" onsubmit="return confirm('Hapus seluruh karyawan nonaktif tanpa riwayat booking dari database lokal? Administrator dan karyawan dengan riwayat booking akan dipertahankan. Penghapusan bersifat permanen.')" class="w-full sm:w-auto">
                 @csrf
                 @method('DELETE')
-                <x-btn variant="danger" type="submit">
+                <button type="submit" class="inline-flex items-center justify-center gap-1.5 whitespace-nowrap w-full sm:w-auto min-h-9 px-3.5 py-2 text-xs font-medium rounded-sm border border-red-300 bg-white text-red-700 hover:bg-red-50 transition-colors">
                     <i class="fa-solid fa-user-xmark text-[10px]"></i> Hapus Karyawan Tidak Aktif
-                </x-btn>
+                </button>
             </form>
-            <button type="button" onclick="openUserSyncModal()" class="inline-flex items-center gap-1.5 bg-white hover:bg-gray-50 text-gray-700 text-xs font-medium px-3 py-1.5 rounded-sm border border-gray-300 transition">
+            <x-btn variant="secondary" onclick="openUserSyncModal()" class="whitespace-nowrap flex-1 sm:flex-none">
                 <i class="fa-solid fa-arrows-rotate text-gray-500 text-[11px]"></i> Tarik Karyawan (LSP)
-            </button>
-            <x-btn variant="primary" :href="route('users.create')">
+            </x-btn>
+            <x-btn variant="primary" :href="route('users.create')" class="whitespace-nowrap flex-1 sm:flex-none">
                 <i class="fa-solid fa-user-plus text-[10px]"></i> Tambah Pengguna
             </x-btn>
         </x-slot:actions>
