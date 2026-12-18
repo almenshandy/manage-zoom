@@ -29,6 +29,10 @@
                 <p>Ajukan peminjaman, pantau ketersediaan akun, dan siapkan meeting dalam satu sistem.</p>
             </div>
             <div class="login-illustration" aria-hidden="true"></div>
+            <a href="{{ route('calendar.public') }}" class="login-schedule-link">
+                <i class="fa-regular fa-calendar-days" aria-hidden="true"></i> Lihat jadwal Zoom 7 hari ke depan
+                <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+            </a>
             <p class="login-visual-footer">Penjadwalan <span aria-hidden="true">/</span> Peminjaman akun <span
                     aria-hidden="true">/</span> Persetujuan meeting</p>
         </section>
@@ -86,6 +90,9 @@
                         Masuk ke Sistem <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
                     </button>
                 </form>
+                <a href="{{ route('calendar.public') }}" class="login-schedule-link login-schedule-mobile">
+                    <i class="fa-regular fa-calendar-days" aria-hidden="true"></i> Lihat jadwal Zoom 7 hari ke depan
+                </a>
 
                 {{-- <p class="login-default-hint">Default login: <span>admin / password</span></p> --}}
             </div>

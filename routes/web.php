@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Route;
 
 // Authentication Routes
 Route::get('login', [AuthController::class, 'showLogin'])->name('login');
+Route::get('jadwal-zoom', [CalendarController::class, 'publicSchedule'])->name('calendar.public');
 Route::post('login', [AuthController::class, 'login'])->name('login.post');
 Route::post('logout', [AuthController::class, 'logout'])->name('logout');
 
