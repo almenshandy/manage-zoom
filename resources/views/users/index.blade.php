@@ -178,18 +178,18 @@
             <div class="p-3 bg-gray-50 border-b border-gray-200 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div class="flex items-center gap-4">
                     <label class="flex items-center gap-1.5 font-medium text-gray-700 cursor-pointer">
-                        <input type="checkbox" id="userModalCheckAll" class="rounded-sm border-gray-300 text-gray-900 focus:ring-0" checked>
+                        <input type="checkbox" id="userModalCheckAll" class="rounded-sm border-gray-300 text-gray-900 focus:ring-0">
                         <span>Pilih Semua Karyawan</span>
                     </label>
                     <div class="h-3.5 w-px bg-gray-300"></div>
                     <div class="flex items-center gap-2">
                         <span class="text-gray-500">Jika user sudah ada:</span>
                         <label class="flex items-center gap-1 text-gray-700 cursor-pointer">
-                            <input type="radio" name="mode" value="skip" checked class="text-gray-900 focus:ring-0">
+                            <input type="radio" name="mode" value="skip" class="text-gray-900 focus:ring-0">
                             <span>Skip</span>
                         </label>
                         <label class="flex items-center gap-1 text-gray-700 cursor-pointer ml-1.5">
-                            <input type="radio" name="mode" value="update" class="text-gray-900 focus:ring-0">
+                            <input type="radio" name="mode" value="update" checked class="text-gray-900 focus:ring-0">
                             <span>Update Profil</span>
                         </label>
                     </div>
@@ -218,7 +218,7 @@
                         <tr>
                             <td colspan="7" class="p-8 text-center text-gray-400">
                                 <i class="fa-solid fa-spinner fa-spin text-xl text-gray-400 block mb-2"></i>
-                                Mengambil 319 data karyawan dari server LSP...
+                                Mengambil data karyawan dari server LSP...
                             </td>
                         </tr>
                     </tbody>
@@ -252,6 +252,8 @@
     const userSubmitSyncBtn = document.getElementById('userSubmitSyncBtn');
 
     let loadedKaryawan = [];
+    let userSyncInProgress = false;
+    let userPreviewVersion = 0;
 
     function openUserSyncModal() {
         userSyncModal.classList.remove('hidden');
@@ -260,48 +262,68 @@
     }
 
     function closeUserSyncModal() {
+        if (userSyncInProgress) return;
+        userPreviewVersion++;
         userSyncModal.classList.add('hidden');
         document.body.classList.remove('overflow-hidden');
     }
 
-    function fetchLspUsers() {
-        userSyncTableBody.innerHTML = `
-            <tr>
-                <td colspan="7" class="p-8 text-center text-gray-400">
-                    <i class="fa-solid fa-spinner fa-spin text-xl text-gray-400 block mb-2"></i>
-                    Mengambil data karyawan dari server LSP...
-                </td>
-            </tr>
-        `;
+    async function fetchLspUsers() {
+        const version = ++userPreviewVersion;
+        loadedKaryawan = [];
+        userBadgeSummary.textContent = '';
+        userModalCheckAll.disabled = true;
+        userModalCheckAll.checked = false;
+        userSyncSummaryText.textContent = 'Memeriksa perubahan profil dan password...';
+        userSyncTableBody.innerHTML = '<tr><td colspan="7" class="p-8 text-center text-gray-400">Memeriksa data karyawan LSP...</td></tr>';
+        updateUserSelectedCount();
 
-        fetch('{{ route("users.sync-preview") }}', {
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest',
-                'Accept': 'application/json'
-            }
-        })
-        .then(res => res.json())
-        .then(res => {
-            if (!res.success) {
-                userSyncTableBody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-red-500 font-medium text-xs">${res.error || 'Gagal terhubung ke database LSP.'}</td></tr>`;
-                return;
-            }
+        try {
+            let afterId = 0;
+            do {
+                const url = new URL('{{ route("users.sync-preview") }}');
+                url.searchParams.set('after_id', afterId);
+                const response = await fetch(url, {
+                    headers: { 'Accept': 'application/json' }
+                });
 
-            loadedKaryawan = res.data;
-            userSyncSummaryText.textContent = `Ditemukan ${res.summary.total} karyawan di server LSP`;
+                if (version !== userPreviewVersion) return;
+                if (!response.ok) throw new Error('Gagal membaca database LSP.');
 
+                const result = await response.json();
+                if (version !== userPreviewVersion) return;
+                if (!result.success) throw new Error('Gagal memeriksa data LSP.');
+
+                loadedKaryawan.push(...result.data);
+                afterId = result.next_after_id;
+                userSyncSummaryText.textContent = `Memeriksa ${loadedKaryawan.length} karyawan...`;
+            } while (afterId !== null);
+
+            const newCount = loadedKaryawan.filter(item => !item.is_existing).length;
+            const updateCount = loadedKaryawan.filter(item => item.needs_update).length;
+            const syncedCount = loadedKaryawan.length - newCount - updateCount;
+            userSyncSummaryText.textContent = `Ditemukan ${loadedKaryawan.length} karyawan di server LSP`;
             userBadgeSummary.innerHTML = `
-                <span class="px-2 py-0.5 rounded-sm border border-emerald-200 bg-emerald-50 text-emerald-800 font-medium">Baru: ${res.summary.new}</span>
-                <span class="px-2 py-0.5 rounded-sm border border-amber-200 bg-amber-50 text-amber-800 font-medium">Sudah Ada: ${res.summary.existing}</span>
+                <span class="px-2 py-0.5 rounded-sm border border-emerald-200 bg-emerald-50 text-emerald-800 font-medium">Baru: ${newCount}</span>
+                <span class="px-2 py-0.5 rounded-sm border border-amber-200 bg-amber-50 text-amber-800 font-medium">Perlu Update: ${updateCount}</span>
+                <span class="px-2 py-0.5 rounded-sm border border-gray-200 bg-gray-50 text-gray-700 font-medium">Sudah Sinkron: ${syncedCount}</span>
             `;
 
+            userModalCheckAll.disabled = false;
             renderUserTableRows(loadedKaryawan);
-        })
-        .catch(err => {
-            userSyncTableBody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-red-500 font-medium text-xs">Error: ${err.message}</td></tr>`;
-        });
+        } catch (error) {
+            if (version !== userPreviewVersion) return;
+            userSyncSummaryText.textContent = 'Pemeriksaan data gagal.';
+            userSyncTableBody.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-red-500">Gagal memeriksa data karyawan. Tutup dan buka kembali untuk mencoba lagi.</td></tr>';
+            updateUserSelectedCount();
+        }
     }
 
+    function escapeUserSyncText(value) {
+        const element = document.createElement('span');
+        element.textContent = value ?? '';
+        return element.innerHTML;
+    }
     function renderUserTableRows(data) {
         if (!data.length) {
             userSyncTableBody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-gray-400 text-xs">Tidak ada data karyawan ditemukan.</td></tr>`;
@@ -312,17 +334,17 @@
         let html = '';
         data.forEach(item => {
             html += `
-                <tr class="hover:bg-gray-50/75 transition-colors ${item.is_existing ? 'bg-amber-50/20' : ''}">
+                <tr class="hover:bg-gray-50/75 transition-colors ${item.needs_update ? 'bg-amber-50/20' : ''}">
                     <td class="p-2.5 text-center">
                         <input type="checkbox" name="selected_ids[]" value="${item.id}"
-                            class="user-item-checkbox rounded-sm border-gray-300 text-gray-900 focus:ring-0" checked>
+                            class="user-item-checkbox rounded-sm border-gray-300 text-gray-900 focus:ring-0" ${!item.is_existing || item.needs_update ? 'checked' : ''}>
                     </td>
-                    <td class="px-3 py-2 font-medium text-gray-900">${item.name}</td>
-                    <td class="px-3 py-2 font-mono text-gray-600 text-[11px]">@${item.username}</td>
-                    <td class="px-3 py-2 font-mono text-gray-600 text-[11px]">${item.email}</td>
+                    <td class="px-3 py-2 font-medium text-gray-900">${escapeUserSyncText(item.name)}</td>
+                    <td class="px-3 py-2 font-mono text-gray-600 text-[11px]">@${escapeUserSyncText(item.username)}</td>
+                    <td class="px-3 py-2 font-mono text-gray-600 text-[11px]">${escapeUserSyncText(item.email)}</td>
                     <td class="px-3 py-2">
-                        <span class="text-gray-800 block">${item.jabatan}</span>
-                        <span class="text-gray-400 text-[10px]">${item.departemen}</span>
+                        <span class="text-gray-800 block">${escapeUserSyncText(item.jabatan)}</span>
+                        <span class="text-gray-400 text-[10px]">${escapeUserSyncText(item.departemen)}</span>
                     </td>
                     <td class="px-3 py-2 text-center whitespace-nowrap">
                         ${item.active 
@@ -330,9 +352,11 @@
                             : '<span class="px-1.5 py-0.2 rounded-sm text-[10px] bg-gray-100 text-gray-500 border border-gray-200">Non-Aktif</span>'}
                     </td>
                     <td class="px-3 py-2 text-center whitespace-nowrap">
-                        ${item.is_existing 
-                            ? `<span class="px-1.5 py-0.5 rounded-sm text-[10px] font-semibold bg-white text-amber-700 border border-amber-300">Sudah Ada</span>`
-                            : `<span class="px-1.5 py-0.5 rounded-sm text-[10px] font-semibold bg-white text-emerald-700 border border-emerald-300">Baru</span>`}
+                        ${item.needs_update 
+                            ? `<span class="px-1.5 py-0.5 rounded-sm text-[10px] font-semibold bg-white text-amber-700 border border-amber-300">Perlu Update</span>`
+                            : item.is_existing
+                                ? `<span class="px-1.5 py-0.5 rounded-sm text-[10px] font-semibold bg-gray-50 text-gray-600 border border-gray-200">Sudah Sinkron</span>`
+                                : `<span class="px-1.5 py-0.5 rounded-sm text-[10px] font-semibold bg-white text-emerald-700 border border-emerald-300">Baru</span>`}
                     </td>
                 </tr>
             `;
@@ -359,8 +383,68 @@
         updateUserSelectedCount();
     });
 
+    document.getElementById('modalUserSyncForm').addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (userSyncInProgress) return;
+
+        const form = event.currentTarget;
+        const ids = Array.from(form.querySelectorAll('.user-item-checkbox:checked'), checkbox => Number(checkbox.value));
+        if (!ids.length) return;
+
+        const mode = form.querySelector('[name="mode"]:checked').value;
+        const token = form.querySelector('[name="_token"]').value;
+        let processed = 0;
+        let inserted = 0;
+        let updated = 0;
+        userSyncInProgress = true;
+        form.querySelectorAll('input, button').forEach(element => element.disabled = true);
+        userSubmitSyncBtn.textContent = 'Memproses...';
+
+        try {
+            for (let offset = 0; offset < ids.length; offset += 10) {
+                const batch = ids.slice(offset, offset + 10);
+                userSelectedCountText.textContent = `Memproses ${processed}/${ids.length} karyawan...`;
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': token
+                    },
+                    body: JSON.stringify({ selected_ids: batch, mode })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Server mengembalikan status ${response.status}.`);
+                }
+
+                const result = await response.json();
+                inserted += result.inserted;
+                updated += result.updated;
+                processed += batch.length;
+                batch.forEach(id => {
+                    const checkbox = form.querySelector(`.user-item-checkbox[value="${id}"]`);
+                    checkbox.checked = false;
+                });
+            }
+
+            alert(`Sinkronisasi selesai! ${inserted} pengguna baru, ${updated} data diperbarui.`);
+            window.location.reload();
+        } catch (error) {
+            alert(`Sinkronisasi terhenti setelah ${processed}/${ids.length} karyawan. ${error.message} Silakan lanjutkan data yang masih dipilih.`);
+        } finally {
+            userSyncInProgress = false;
+            form.querySelectorAll('input, button').forEach(element => element.disabled = false);
+            userSubmitSyncBtn.textContent = 'Tarik Data Terpilih';
+            userModalCheckAll.checked = Array.from(form.querySelectorAll('.user-item-checkbox')).every(checkbox => checkbox.checked);
+            updateUserSelectedCount();
+        }
+    });
     function updateUserSelectedCount() {
-        const checked = document.querySelectorAll('.user-item-checkbox:checked').length;
+        const checkboxes = Array.from(document.querySelectorAll('.user-item-checkbox'));
+        const checked = checkboxes.filter(checkbox => checkbox.checked).length;
+        userModalCheckAll.checked = checkboxes.length > 0 && checked === checkboxes.length;
+        userModalCheckAll.indeterminate = checked > 0 && checked < checkboxes.length;
         userSelectedCountText.textContent = `${checked} karyawan dipilih`;
         userSubmitSyncBtn.disabled = (checked === 0);
         userSubmitSyncBtn.classList.toggle('opacity-50', checked === 0);

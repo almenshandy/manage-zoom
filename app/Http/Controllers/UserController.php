@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 
@@ -26,9 +27,9 @@ class UserController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('username', 'like', "%{$search}%")
-                  ->orWhere('departemen', 'like', "%{$search}%");
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('username', 'like', "%{$search}%")
+                    ->orWhere('departemen', 'like', "%{$search}%");
             });
         }
 
@@ -37,6 +38,7 @@ class UserController extends Controller
         }
 
         $users = $query->paginate(15)->withQueryString();
+
         return view('users.index', compact('users', 'status'));
     }
 
@@ -48,14 +50,14 @@ class UserController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name'       => ['required', 'string', 'max:255'],
-            'username'   => ['required', 'string', 'max:100', 'unique:users,username'],
-            'email'      => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password'   => ['required', 'string', 'min:6'],
-            'role'       => ['required', 'in:1,2'],
-            'jabatan'    => ['nullable', 'string', 'max:100'],
+            'name' => ['required', 'string', 'max:255'],
+            'username' => ['required', 'string', 'max:100', 'unique:users,username'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:6'],
+            'role' => ['required', 'in:1,2'],
+            'jabatan' => ['nullable', 'string', 'max:100'],
             'departemen' => ['nullable', 'string', 'max:100'],
-            'no_hp'      => ['nullable', 'string', 'max:20'],
+            'no_hp' => ['nullable', 'string', 'max:20'],
         ]);
 
         $validated['password'] = Hash::make($validated['password']);
@@ -72,18 +74,18 @@ class UserController extends Controller
     public function update(Request $request, User $user)
     {
         $validated = $request->validate([
-            'name'       => ['required', 'string', 'max:255'],
-            'username'   => ['required', 'string', 'max:100', Rule::unique('users')->ignore($user->id)],
-            'email'      => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
-            'password'   => ['nullable', 'string', 'min:6'],
-            'role'       => ['required', 'in:1,2'],
-            'is_active'  => ['required', 'in:0,1'],
-            'jabatan'    => ['nullable', 'string', 'max:100'],
+            'name' => ['required', 'string', 'max:255'],
+            'username' => ['required', 'string', 'max:100', Rule::unique('users')->ignore($user->id)],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
+            'password' => ['nullable', 'string', 'min:6'],
+            'role' => ['required', 'in:1,2'],
+            'is_active' => ['required', 'in:0,1'],
+            'jabatan' => ['nullable', 'string', 'max:100'],
             'departemen' => ['nullable', 'string', 'max:100'],
-            'no_hp'      => ['nullable', 'string', 'max:20'],
+            'no_hp' => ['nullable', 'string', 'max:20'],
         ]);
 
-        if (!empty($validated['password'])) {
+        if (! empty($validated['password'])) {
             $validated['password'] = Hash::make($validated['password']);
         } else {
             unset($validated['password']);
@@ -100,7 +102,7 @@ class UserController extends Controller
             'role' => ['required', 'in:1,2'],
         ]);
 
-        if ($user->id === auth()->id() && (int)$request->role !== 1) {
+        if ($user->id === auth()->id() && (int) $request->role !== 1) {
             return back()->with('error', 'Anda tidak dapat menurunkan hak akses akun Anda sendiri.');
         }
 
@@ -115,9 +117,10 @@ class UserController extends Controller
             return back()->with('error', 'Anda tidak dapat menonaktifkan akun Anda sendiri.');
         }
 
-        $user->update(['is_active' => !$user->is_active]);
+        $user->update(['is_active' => ! $user->is_active]);
 
         $statusStr = $user->is_active ? 'diaktifkan' : 'dinonaktifkan';
+
         return back()->with('success', "Akun pengguna {$user->name} berhasil {$statusStr}.");
     }
 
@@ -128,6 +131,7 @@ class UserController extends Controller
         }
 
         $user->delete();
+
         return redirect()->route('users.index')->with('success', 'Pengguna berhasil dihapus.');
     }
 
@@ -136,56 +140,64 @@ class UserController extends Controller
      */
     public function syncPreview(Request $request)
     {
+        $afterId = $request->validate(['after_id' => ['sometimes', 'integer', 'min:0']])['after_id'] ?? 0;
+
         try {
-            $karyawanList = \Illuminate\Support\Facades\DB::connection('lsp')
+            $karyawanList = DB::connection('lsp')
                 ->table('karyawan')
                 ->select('id', 'nama_lengkap', 'username', 'jabatan', 'departemen', 'email', 'no_hp', 'active', 'password_text')
+                ->where('id', '>', $afterId)
                 ->orderBy('id', 'asc')
+                ->limit(11)
                 ->get();
         } catch (\Throwable $e) {
             if ($request->wantsJson()) {
-                return response()->json(['error' => 'Gagal terhubung ke database LSP: ' . $e->getMessage()], 500);
+                return response()->json(['error' => 'Gagal terhubung ke database LSP: '.$e->getMessage()], 500);
             }
-            return redirect()->route('users.index')->with('error', 'Gagal terhubung ke database LSP: ' . $e->getMessage());
+
+            return redirect()->route('users.index')->with('error', 'Gagal terhubung ke database LSP: '.$e->getMessage());
         }
 
-        $existingUsernames = User::pluck('username')->map(fn($u) => strtolower($u))->toArray();
-        $existingEmails = User::pluck('email')->map(fn($e) => strtolower($e))->toArray();
-
+        $hasMore = $karyawanList->count() > 10;
+        $karyawanList = $karyawanList->take(10);
         $previewData = [];
+
         foreach ($karyawanList as $k) {
             $username = trim($k->username ?? '');
-            $email = trim($k->email ?? '');
-
-            // Jika email kosong, buat fallback berdasarkan username
-            if (empty($email) && $username) {
-                $email = strtolower($username) . '@qhrm.institusi.ac.id';
+            if (! $username) {
+                continue;
             }
 
-            $isExisting = in_array(strtolower($username), $existingUsernames) || in_array(strtolower($email), $existingEmails);
+            $email = $this->syncEmail($k, $username);
+            $profile = $this->syncProfile($k, $username);
+            $existing = $this->findSyncUser($username, $email);
+            $needsUpdate = $existing && $this->syncChanges($existing, $profile, $k->password_text) !== [];
 
             $previewData[] = [
-                'id'            => $k->id,
-                'name'          => trim($k->nama_lengkap ?? '-'),
-                'username'      => $username,
-                'email'         => $email,
-                'jabatan'       => trim($k->jabatan ?? '-'),
-                'departemen'    => trim($k->departemen ?? '-'),
-                'no_hp'         => trim($k->no_hp ?? '-'),
-                'active'        => (string)$k->active === '1',
-                'is_existing'   => $isExisting,
+                'id' => $k->id,
+                'name' => $profile['name'],
+                'username' => $username,
+                'email' => $email,
+                'jabatan' => $profile['jabatan'],
+                'departemen' => $profile['departemen'],
+                'no_hp' => $profile['no_hp'],
+                'active' => $profile['is_active'],
+                'is_existing' => $existing !== null,
+                'needs_update' => $needsUpdate,
             ];
         }
 
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json([
                 'success' => true,
-                'data'    => $previewData,
+                'data' => $previewData,
+                'next_after_id' => $hasMore ? $karyawanList->last()->id : null,
                 'summary' => [
-                    'total'    => count($previewData),
-                    'new'      => collect($previewData)->where('is_existing', false)->count(),
+                    'total' => count($previewData),
+                    'new' => collect($previewData)->where('is_existing', false)->count(),
                     'existing' => collect($previewData)->where('is_existing', true)->count(),
-                ]
+                    'needs_update' => collect($previewData)->where('needs_update', true)->count(),
+                ],
             ]);
         }
 
@@ -197,7 +209,7 @@ class UserController extends Controller
      */
     public function syncExecute(Request $request)
     {
-        $selectedIds = $request->input('selected_ids', []);
+        $selectedIds = $request->validate(['selected_ids' => ['required', 'array'], 'selected_ids.*' => ['required', 'integer'], 'mode' => ['sometimes', 'in:skip,update']])['selected_ids'];
         $mode = $request->input('mode', 'skip'); // 'skip' or 'update'
 
         if (empty($selectedIds)) {
@@ -205,12 +217,18 @@ class UserController extends Controller
         }
 
         try {
-            $karyawanList = \Illuminate\Support\Facades\DB::connection('lsp')
+            $karyawanList = DB::connection('lsp')
                 ->table('karyawan')
                 ->whereIn('id', $selectedIds)
                 ->get();
         } catch (\Throwable $e) {
-            return redirect()->route('users.index')->with('error', 'Gagal membaca database LSP: ' . $e->getMessage());
+            if ($request->expectsJson()) {
+                report($e);
+
+                return response()->json(['message' => 'Gagal membaca database LSP.'], 503);
+            }
+
+            return redirect()->route('users.index')->with('error', 'Gagal membaca database LSP: '.$e->getMessage());
         }
 
         $insertedCount = 0;
@@ -218,48 +236,89 @@ class UserController extends Controller
 
         foreach ($karyawanList as $k) {
             $username = trim($k->username ?? '');
-            if (!$username) continue;
-
-            $email = trim($k->email ?? '');
-            if (empty($email)) {
-                $email = strtolower($username) . '@qhrm.institusi.ac.id';
+            if (! $username) {
+                continue;
             }
 
-            $rawPassword = $k->password_text ?: 'password123';
-
-            $isActive = (string)($k->active ?? '1') === '1';
-
-            $userData = [
-                'name'       => trim($k->nama_lengkap ?? $username),
-                'jabatan'    => trim($k->jabatan ?? ''),
-                'departemen' => trim($k->departemen ?? ''),
-                'no_hp'      => trim($k->no_hp ?? ''),
-                'role'       => 2, // Pegawai biasa
-                'is_active'  => $isActive,
-            ];
-
-            $existing = User::where('username', $username)->orWhere('email', $email)->first();
+            $email = $this->syncEmail($k, $username);
+            $userData = $this->syncProfile($k, $username);
+            $existing = $this->findSyncUser($username, $email);
 
             if ($existing) {
                 if ($mode === 'update') {
-                    if (!empty($k->password_text)) {
-                        $userData['password'] = Hash::make($k->password_text);
+                    $changes = $this->syncChanges($existing, $userData, $k->password_text);
+                    if ($changes !== []) {
+                        if (array_key_exists('password', $changes)) {
+                            $changes['password'] = Hash::make($changes['password']);
+                        }
+
+                        $existing->update($changes);
+                        $updatedCount++;
                     }
-                    $existing->update($userData);
-                    $updatedCount++;
                 }
             } else {
+                $userData['role'] = 2;
                 $userData['username'] = $username;
-                $userData['email']    = $email;
-                $userData['password'] = Hash::make($rawPassword);
+                $userData['email'] = $email;
+                $userData['password'] = Hash::make((string) $k->password_text !== '' ? $k->password_text : 'password123');
                 User::create($userData);
                 $insertedCount++;
             }
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['inserted' => $insertedCount, 'updated' => $updatedCount]);
         }
 
         return redirect()->route('users.index')->with(
             'success',
             "Sinkronisasi Karyawan selesai! Berhasil menambahkan {$insertedCount} pengguna baru dan memperbarui {$updatedCount} data lama."
         );
+    }
+
+    private function syncEmail(object $employee, string $username): string
+    {
+        return trim($employee->email ?? '') ?: strtolower($username).'@qhrm.institusi.ac.id';
+    }
+
+    /**
+     * @return array{name: string, jabatan: string, departemen: string, no_hp: string, is_active: bool}
+     */
+    private function syncProfile(object $employee, string $username): array
+    {
+        return [
+            'name' => trim($employee->nama_lengkap ?? $username),
+            'jabatan' => trim($employee->jabatan ?? ''),
+            'departemen' => trim($employee->departemen ?? ''),
+            'no_hp' => trim($employee->no_hp ?? ''),
+            'is_active' => (string) ($employee->active ?? '1') === '1',
+        ];
+    }
+
+    private function findSyncUser(string $username, string $email): ?User
+    {
+        return User::where('username', $username)->orWhere('email', $email)->first();
+    }
+
+    /**
+     * @param  array{name: string, jabatan: string, departemen: string, no_hp: string, is_active: bool}  $profile
+     * @return array<string, string|bool>
+     */
+    private function syncChanges(User $user, array $profile, ?string $password): array
+    {
+        $changes = [];
+
+        foreach ($profile as $field => $value) {
+            $current = $field === 'is_active' ? $user->$field : trim((string) $user->$field);
+            if ($current !== $value) {
+                $changes[$field] = $value;
+            }
+        }
+
+        if ($password !== null && $password !== '' && ! password_verify($password, (string) $user->password)) {
+            $changes['password'] = $password;
+        }
+
+        return $changes;
     }
 }
