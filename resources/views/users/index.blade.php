@@ -9,6 +9,13 @@
     <!-- Header -->
     <x-page-header title="Daftar Pengguna Sistem" description="Kelola akun pengguna, peran hak akses (Admin / Pegawai), dan unit departemen.">
         <x-slot:actions>
+            <form method="POST" action="{{ route('users.destroy-inactive-employees') }}" onsubmit="return confirm('Hapus seluruh karyawan nonaktif tanpa riwayat booking dari database lokal? Administrator dan karyawan dengan riwayat booking akan dipertahankan. Penghapusan bersifat permanen.')">
+                @csrf
+                @method('DELETE')
+                <x-btn variant="danger" type="submit">
+                    <i class="fa-solid fa-user-xmark text-[10px]"></i> Hapus Karyawan Tidak Aktif
+                </x-btn>
+            </form>
             <button type="button" onclick="openUserSyncModal()" class="inline-flex items-center gap-1.5 bg-white hover:bg-gray-50 text-gray-700 text-xs font-medium px-3 py-1.5 rounded-sm border border-gray-300 transition">
                 <i class="fa-solid fa-arrows-rotate text-gray-500 text-[11px]"></i> Tarik Karyawan (LSP)
             </button>

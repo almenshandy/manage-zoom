@@ -77,6 +77,7 @@ Route::middleware('auth')->group(function () {
         // User Management & Remote Sync
         Route::get('users/sync-preview', [UserController::class, 'syncPreview'])->name('users.sync-preview');
         Route::post('users/sync-execute', [UserController::class, 'syncExecute'])->name('users.sync-execute');
+        Route::delete('users/inactive-employees', [UserController::class, 'destroyInactiveEmployees'])->name('users.destroy-inactive-employees');
         Route::resource('users', UserController::class)->except(['show']);
         Route::post('users/{user}/role', [UserController::class, 'updateRole'])->name('users.update-role');
         Route::post('users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggle-status');

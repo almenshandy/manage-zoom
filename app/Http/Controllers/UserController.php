@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -134,6 +135,21 @@ class UserController extends Controller
         $user->delete();
 
         return redirect()->route('users.index')->with('success', 'Pengguna berhasil dihapus.');
+    }
+
+    public function destroyInactiveEmployees(): RedirectResponse
+    {
+        $inactiveEmployees = User::query()
+            ->where('is_active', false)
+            ->where('role', '!=', 1);
+
+        $deleted = (clone $inactiveEmployees)->whereDoesntHave('bookings')->delete();
+        $protected = $inactiveEmployees->whereHas('bookings')->count();
+
+        return redirect()->route('users.index', ['status' => 'inactive'])->with(
+            'success',
+            "{$deleted} karyawan tidak aktif berhasil dihapus. {$protected} karyawan memiliki riwayat booking dan dipertahankan."
+        );
     }
 
     /**
