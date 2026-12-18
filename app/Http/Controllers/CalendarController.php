@@ -19,7 +19,8 @@ class CalendarController extends Controller
             ->whereDate('expired_date', '>=', $today)
             ->orderBy('name')
             ->with(['bookings' => fn ($query) => $query
-                ->select(['zoom_account_id', 'start_date', 'end_date', 'start_time', 'end_time'])
+                ->select(['zoom_account_id', 'user_id', 'topic', 'project_id', 'project_name', 'status', 'start_date', 'end_date', 'start_time', 'end_time'])
+                ->with(['user:id,name,departemen', 'user.departmentRel', 'project:id,name'])
                 ->whereNotIn('status', [ZoomBooking::STATUS_REJECTED, ZoomBooking::STATUS_CANCELLED])
                 ->whereDate('start_date', '<=', $dates->last())
                 ->whereDate('end_date', '>=', $today)
