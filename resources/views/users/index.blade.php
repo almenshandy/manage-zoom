@@ -254,6 +254,7 @@
     let loadedKaryawan = [];
     let userSyncInProgress = false;
     let userPreviewVersion = 0;
+    let userPreviewInProgress = false;
 
     function openUserSyncModal() {
         userSyncModal.classList.remove('hidden');
@@ -271,10 +272,11 @@
     async function fetchLspUsers() {
         const version = ++userPreviewVersion;
         loadedKaryawan = [];
+        userPreviewInProgress = true;
         userBadgeSummary.textContent = '';
         userModalCheckAll.disabled = true;
         userModalCheckAll.checked = false;
-        userSyncSummaryText.textContent = 'Memeriksa perubahan profil dan password...';
+        userSyncSummaryText.textContent = 'Memeriksa profil dan password karyawan aktif...';
         userSyncTableBody.innerHTML = '<tr><td colspan="7" class="p-8 text-center text-gray-400">Memeriksa data karyawan LSP...</td></tr>';
         updateUserSelectedCount();
 
@@ -283,6 +285,7 @@
             do {
                 const url = new URL('{{ route("users.sync-preview") }}');
                 url.searchParams.set('after_id', afterId);
+                url.searchParams.set('limit', afterId === 0 ? 10 : 40);
                 const response = await fetch(url, {
                     headers: { 'Accept': 'application/json' }
                 });
@@ -296,23 +299,26 @@
 
                 loadedKaryawan.push(...result.data);
                 afterId = result.next_after_id;
-                userSyncSummaryText.textContent = `Memeriksa ${loadedKaryawan.length} karyawan...`;
+                userSyncSummaryText.textContent = `Memeriksa ${loadedKaryawan.length} karyawan aktif...`;
+                renderUserTableRows(loadedKaryawan);
             } while (afterId !== null);
 
             const newCount = loadedKaryawan.filter(item => !item.is_existing).length;
             const updateCount = loadedKaryawan.filter(item => item.needs_update).length;
             const syncedCount = loadedKaryawan.length - newCount - updateCount;
-            userSyncSummaryText.textContent = `Ditemukan ${loadedKaryawan.length} karyawan di server LSP`;
+            userSyncSummaryText.textContent = `Ditemukan ${loadedKaryawan.length} karyawan aktif di server LSP`;
             userBadgeSummary.innerHTML = `
                 <span class="px-2 py-0.5 rounded-sm border border-emerald-200 bg-emerald-50 text-emerald-800 font-medium">Baru: ${newCount}</span>
                 <span class="px-2 py-0.5 rounded-sm border border-amber-200 bg-amber-50 text-amber-800 font-medium">Perlu Update: ${updateCount}</span>
                 <span class="px-2 py-0.5 rounded-sm border border-gray-200 bg-gray-50 text-gray-700 font-medium">Sudah Sinkron: ${syncedCount}</span>
             `;
 
+            userPreviewInProgress = false;
             userModalCheckAll.disabled = false;
             renderUserTableRows(loadedKaryawan);
         } catch (error) {
             if (version !== userPreviewVersion) return;
+            userPreviewInProgress = false;
             userSyncSummaryText.textContent = 'Pemeriksaan data gagal.';
             userSyncTableBody.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-red-500">Gagal memeriksa data karyawan. Tutup dan buka kembali untuk mencoba lagi.</td></tr>';
             updateUserSelectedCount();
@@ -326,7 +332,7 @@
     }
     function renderUserTableRows(data) {
         if (!data.length) {
-            userSyncTableBody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-gray-400 text-xs">Tidak ada data karyawan ditemukan.</td></tr>`;
+            userSyncTableBody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-gray-400 text-xs">Tidak ada data karyawan aktif ditemukan.</td></tr>`;
             updateUserSelectedCount();
             return;
         }
@@ -337,7 +343,7 @@
                 <tr class="hover:bg-gray-50/75 transition-colors ${item.needs_update ? 'bg-amber-50/20' : ''}">
                     <td class="p-2.5 text-center">
                         <input type="checkbox" name="selected_ids[]" value="${item.id}"
-                            class="user-item-checkbox rounded-sm border-gray-300 text-gray-900 focus:ring-0" ${!item.is_existing || item.needs_update ? 'checked' : ''}>
+                            class="user-item-checkbox rounded-sm border-gray-300 text-gray-900 focus:ring-0" ${!item.is_existing || item.needs_update ? 'checked' : ''} ${userPreviewInProgress ? 'disabled' : ''}>
                     </td>
                     <td class="px-3 py-2 font-medium text-gray-900">${escapeUserSyncText(item.name)}</td>
                     <td class="px-3 py-2 font-mono text-gray-600 text-[11px]">@${escapeUserSyncText(item.username)}</td>
@@ -385,7 +391,7 @@
 
     document.getElementById('modalUserSyncForm').addEventListener('submit', async function (event) {
         event.preventDefault();
-        if (userSyncInProgress) return;
+        if (userSyncInProgress || userPreviewInProgress) return;
 
         const form = event.currentTarget;
         const ids = Array.from(form.querySelectorAll('.user-item-checkbox:checked'), checkbox => Number(checkbox.value));
@@ -446,9 +452,9 @@
         userModalCheckAll.checked = checkboxes.length > 0 && checked === checkboxes.length;
         userModalCheckAll.indeterminate = checked > 0 && checked < checkboxes.length;
         userSelectedCountText.textContent = `${checked} karyawan dipilih`;
-        userSubmitSyncBtn.disabled = (checked === 0);
-        userSubmitSyncBtn.classList.toggle('opacity-50', checked === 0);
-        userSubmitSyncBtn.classList.toggle('cursor-not-allowed', checked === 0);
+        userSubmitSyncBtn.disabled = (checked === 0 || userPreviewInProgress);
+        userSubmitSyncBtn.classList.toggle('opacity-50', userSubmitSyncBtn.disabled);
+        userSubmitSyncBtn.classList.toggle('cursor-not-allowed', userSubmitSyncBtn.disabled);
     }
 </script>
 @endpush

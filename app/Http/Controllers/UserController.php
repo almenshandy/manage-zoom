@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -140,15 +141,21 @@ class UserController extends Controller
      */
     public function syncPreview(Request $request)
     {
-        $afterId = $request->validate(['after_id' => ['sometimes', 'integer', 'min:0']])['after_id'] ?? 0;
+        $validated = $request->validate([
+            'after_id' => ['sometimes', 'integer', 'min:0'],
+            'limit' => ['sometimes', 'integer', 'min:1', 'max:40'],
+        ]);
+        $afterId = $validated['after_id'] ?? 0;
+        $limit = $validated['limit'] ?? 10;
 
         try {
             $karyawanList = DB::connection('lsp')
                 ->table('karyawan')
                 ->select('id', 'nama_lengkap', 'username', 'jabatan', 'departemen', 'email', 'no_hp', 'active', 'password_text')
+                ->where('active', 1)
                 ->where('id', '>', $afterId)
                 ->orderBy('id', 'asc')
-                ->limit(11)
+                ->limit($limit + 1)
                 ->get();
         } catch (\Throwable $e) {
             if ($request->wantsJson()) {
@@ -158,8 +165,8 @@ class UserController extends Controller
             return redirect()->route('users.index')->with('error', 'Gagal terhubung ke database LSP: '.$e->getMessage());
         }
 
-        $hasMore = $karyawanList->count() > 10;
-        $karyawanList = $karyawanList->take(10);
+        $hasMore = $karyawanList->count() > $limit;
+        $karyawanList = $karyawanList->take($limit);
         $previewData = [];
 
         foreach ($karyawanList as $k) {
@@ -219,6 +226,7 @@ class UserController extends Controller
         try {
             $karyawanList = DB::connection('lsp')
                 ->table('karyawan')
+                ->where('active', 1)
                 ->whereIn('id', $selectedIds)
                 ->get();
         } catch (\Throwable $e) {
@@ -315,10 +323,22 @@ class UserController extends Controller
             }
         }
 
-        if ($password !== null && $password !== '' && ! password_verify($password, (string) $user->password)) {
+        if ($password !== null && $password !== '' && ! $this->syncPasswordMatches($user, $password)) {
             $changes['password'] = $password;
         }
 
         return $changes;
+    }
+
+    private function syncPasswordMatches(User $user, string $password): bool
+    {
+        $passwordHash = (string) $user->password;
+        $key = 'lsp-sync-password:'.hash_hmac(
+            'sha256',
+            serialize([$user->id, $passwordHash, $password]),
+            (string) config('app.key'),
+        );
+
+        return Cache::remember($key, now()->addDays(7), fn (): bool => password_verify($password, $passwordHash));
     }
 }
